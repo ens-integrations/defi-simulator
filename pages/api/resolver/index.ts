@@ -1,7 +1,22 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { ethers } from "ethers";
+import {
+  BaseError,
+  ContractFunctionRevertedError,
+  createClient,
+  http,
+} from "viem";
+import { mainnet } from "viem/chains";
+import { getEnsAddress, normalize } from "viem/ens";
 
 const allowedMethods = ["POST", "OPTIONS"];
+
+/** Universal Resolver errors for a name without an address. */
+const noAddressErrors = [
+  "ResolverNotFound",
+  "ResolverNotContract",
+  "UnsupportedResolverProfile",
+];
 
 const handler = async (_req: NextApiRequest, res: NextApiResponse) => {
   try {
@@ -26,11 +41,29 @@ const handler = async (_req: NextApiRequest, res: NextApiResponse) => {
 
 export const getResolvedAddress = async (address: string) => {
   if (ethers.utils.isAddress(address)) return address;
-  const provider = new ethers.providers.StaticJsonRpcProvider(
-    `https://eth-mainnet.g.alchemy.com/v2/${process.env.NEXT_PUBLIC_ALCHEMY_API_KEY}`,
-    1,
-  );
-  return provider.resolveName(address);
+  const client = createClient({
+    chain: mainnet,
+    transport: http(
+      `https://eth-mainnet.g.alchemy.com/v2/${process.env.NEXT_PUBLIC_ALCHEMY_API_KEY}`,
+    ),
+  });
+  const name = normalize(address);
+  try {
+    return await getEnsAddress(client, { name, strict: true });
+  } catch (err) {
+    // Only treat "this name has no address" as null. Anything else, such as an
+    // offchain name's gateway being down, must not fall back to the default.
+    const revert =
+      err instanceof BaseError &&
+      err.walk((e) => e instanceof ContractFunctionRevertedError);
+    if (
+      revert instanceof ContractFunctionRevertedError &&
+      noAddressErrors.includes(revert.data?.errorName ?? "")
+    ) {
+      return null;
+    }
+    throw err;
+  }
 };
 
 export default handler;
