@@ -46,7 +46,8 @@
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-icons": "^5.7.0",
-    "reflect-metadata": "^0.1.14"
+    "reflect-metadata": "^0.1.14",
+    "viem": "^2.58.15"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",
