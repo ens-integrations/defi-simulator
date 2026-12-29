@@ -41,6 +41,9 @@ const handler = async (_req: NextApiRequest, res: NextApiResponse) => {
 
 export const getResolvedAddress = async (address: string) => {
   if (ethers.utils.isAddress(address)) return address;
+  // Hex that is not a valid address is a typo, not a name: getAddress throws.
+  if (ethers.utils.isHexString(address))
+    return ethers.utils.getAddress(address);
   const client = createClient({
     chain: mainnet,
     transport: http(
